@@ -18,7 +18,9 @@ target workload:
   5. no resizePolicy with restartPolicy: RestartContainer -- that would turn
      every resize into a restart.
 
-Any other updateMode is not judged. The target (Deployment, StatefulSet or
+A container whose resolved containerPolicy (own entry, else "*") has
+mode: "Off" is not resized by VPA and is exempt from 2-5; element 1 still
+applies to the VPA. Any other updateMode is not judged. The target (Deployment, StatefulSet or
 DaemonSet) is looked up in the SAME render, same kind and name; an unset
 namespace on either side matches any, as in vpa_coverage_check.py. A target
 that is not in the render FAILS CLOSED: elements 3 and 5 cannot be checked
@@ -152,7 +154,10 @@ def _problems(docs: list[dict]) -> list[tuple[str, str]]:
         for c in pod.get("containers") or []:
             if not isinstance(c, dict):
                 continue
-            for p in _check_container(c, _policy(pols, c.get("name"))):
+            pol = _policy(pols, c.get("name"))
+            if pol is not None and pol.get("mode") == "Off":
+                continue  # VPA does not resize it: elements 2-5 do not apply
+            for p in _check_container(c, pol):
                 out.append((who, f", container {c.get('name')}: {p}"))
     return out
 

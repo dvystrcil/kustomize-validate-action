@@ -131,7 +131,9 @@ The target (a `Deployment`, `StatefulSet` or `DaemonSet`) is looked up in the
 **same render** by kind and name; an unset namespace on either side matches
 any, as in the D-012 check. If the target isn't in the render, the check
 **fails closed**: fields 3 and 5 can't be checked without it. Each error names
-the VPA, the container and the missing field. Test harnesses under `tests/`
+the VPA, the container and the missing field. A container whose containerPolicy (its own
+entry, else `"*"`) has `mode: "Off"` is not resized by VPA and is exempt from
+fields 2-5; field 1 still applies to the VPA. Test harnesses under `tests/`
 and raw (non-kustomize) manifests aren't checked.
 
 ## What it deliberately does NOT do
