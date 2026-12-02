@@ -108,6 +108,34 @@ exemptions (homelab's `policy/vpa-exemptions.yaml` only exempts `kube-system`,
 which no app repo renders). If the PR base can't be checked out, the check
 fails closed; on `push` events it's skipped.
 
+## VerticalPodAutoscaler safety shape
+
+`vpa_safety_check.py` (#33). A VPA in `updateMode: InPlaceOrRecreate` resizes
+running pods in place, so it must carry the pilot safety shape. The action
+checks every rendered deployable root, on every event:
+
+| `updateMode` | required |
+|---|---|
+| `InPlaceOrRecreate` | all five fields below |
+| anything else (`Off`, `Initial`, `Recreate`, `Auto`) | nothing: not judged |
+
+| # | field | rule | why |
+|---|---|---|---|
+| 1 | `spec.updatePolicy.minReplicas` | set | the updater's default of 2 silently skips a single-replica workload |
+| 2 | `spec.resourcePolicy.containerPolicies[].controlledValues` | `RequestsOnly`, for **every** container of the target (its own entry, else the `"*"` entry) | the memory limit stays as written and protects the node; the default, `RequestsAndLimits`, scales the limit too |
+| 3 | `minAllowed.memory`, `maxAllowed.memory`, and the target container's `resources.limits.memory` | all set, and `minAllowed.memory` < `maxAllowed.memory` < `limits.memory` | `maxAllowed` is the edge of the automation's authority and must sit below the limit |
+| 4 | `maxAllowed.cpu` | set | no unbounded CPU request |
+| 5 | the target's containers' `resizePolicy` | no `restartPolicy: RestartContainer` | that turns every resize into a restart |
+
+The target (a `Deployment`, `StatefulSet` or `DaemonSet`) is looked up in the
+**same render** by kind and name; an unset namespace on either side matches
+any, as in the D-012 check. If the target isn't in the render, the check
+**fails closed**: fields 3 and 5 can't be checked without it. Each error names
+the VPA, the container and the missing field. A container whose containerPolicy (its own
+entry, else `"*"`) has `mode: "Off"` is not resized by VPA and is exempt from
+fields 2-5; field 1 still applies to the VPA. Test harnesses under `tests/`
+and raw (non-kustomize) manifests aren't checked.
+
 ## What it deliberately does NOT do
 
 **No `kubectl apply --dry-run=server`.** Server-side dry-run authorizes

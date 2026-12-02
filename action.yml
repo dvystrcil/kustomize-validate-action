@@ -219,6 +219,15 @@ runs:
             --from-manifest /tmp/rendered.yaml \
             --exemptions-file /tmp/reloader-exemptions.yaml --strict \
             || { echo "::error::reloader-coverage $dir"; FAILED=1; }
+          # #33: a VPA in updateMode InPlaceOrRecreate resizes running pods,
+          # so it must carry the pilot safety shape (minReplicas,
+          # RequestsOnly, min < max < limits.memory, maxAllowed.cpu, no
+          # RestartContainer). Every event, not just PRs: the shape is a
+          # property of the render, not of what the PR touched. Its target
+          # must be in the same render, else it fails closed.
+          "${KV_PYTHON:-python3}" "$KV_ACTION_PATH/vpa_safety_check.py" \
+            --manifest /tmp/rendered.yaml \
+            || { echo "::error::vpa-safety $dir"; FAILED=1; }
           # D-012: a workload this PR adds or changes must have a VPA.
           if [ -n "$VPA_BASE" ]; then
             BASEARG=()

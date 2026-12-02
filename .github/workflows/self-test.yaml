@@ -14,6 +14,7 @@ on:
       - 'action.yml'
       - 'reloader_coverage_check.py'
       - 'vpa_coverage_check.py'
+      - 'vpa_safety_check.py'
       - 'crd_schemas.py'
       - 'schemas/**'
       - '.github/workflows/self-test.yaml'
@@ -110,6 +111,78 @@ jobs:
           echo "OK: correctly passed with the annotation present"
 
       - run: echo "SELF-TEST-COMPLETE"
+
+  # #33: an InPlaceOrRecreate VPA must carry the pilot safety shape. Each
+  # tests/fixtures/vpa-safety/ fixture is the safe shape with ONE element
+  # broken; each must exit 1 and name that element. The safe shape and a VPA
+  # in another updateMode must exit 0. (tests/test_vpa_safety_check.py, run by
+  # vpa-coverage-unit below, checks the same files and more cases.)
+  vpa-safety-fixtures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install pyyaml
+        run: |
+          set -euo pipefail
+          if python3 -c "import yaml" 2>/dev/null; then
+            echo "KV_PYTHON=python3" >> "$GITHUB_ENV"
+          else
+            python3 -m venv /tmp/self-test-venv
+            /tmp/self-test-venv/bin/pip install --quiet pyyaml
+            echo "KV_PYTHON=/tmp/self-test-venv/bin/python" >> "$GITHUB_ENV"
+          fi
+
+      - name: Fixture — each unsafe shape must fail (exit 1) and name its element
+        run: |
+          set -euo pipefail
+          F=tests/fixtures/vpa-safety
+          while read -r fixture element; do
+            rc=0
+            "${KV_PYTHON:-python3}" vpa_safety_check.py --manifest "$F/$fixture" > /tmp/out.txt || rc=$?
+            cat /tmp/out.txt
+            [ "$rc" -eq 1 ] || { echo "::error::$fixture: expected exit 1, got $rc"; exit 1; }
+            grep -qF -- "$element" /tmp/out.txt \
+              || { echo "::error::$fixture: the error does not name $element"; exit 1; }
+            echo "OK: $fixture failed, naming $element"
+          done <<'EOF'
+          no-min-replicas.yaml updatePolicy.minReplicas
+          no-requests-only.yaml controlledValues:
+          min-not-below-max.yaml minAllowed.memory
+          max-not-below-limit.yaml limits.memory
+          no-max-cpu.yaml maxAllowed.cpu
+          restart-container.yaml RestartContainer
+          off-container-other-unsafe.yaml controlledValues:
+          EOF
+
+      - name: Fixture — the safe shape, a non-InPlace VPA and a mode Off container must pass (exit 0)
+        run: |
+          set -euo pipefail
+          for f in safe.yaml not-in-place.yaml off-container-exempt.yaml; do
+            "${KV_PYTHON:-python3}" vpa_safety_check.py --manifest "tests/fixtures/vpa-safety/$f"
+            echo "OK: $f passed"
+          done
+
+      - run: echo "VPA-SAFETY-SELF-TEST-COMPLETE"
+
+  # The same check wired into the action: a deployable root rendering an
+  # unsafe InPlaceOrRecreate VPA must fail the action. The VPA targets the
+  # Deployment, so D-012 is satisfied and only #33 can fail it.
+  action-fails-unsafe-in-place-vpa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Plant a kustomization rendering an unsafe InPlaceOrRecreate VPA
+        run: |
+          set -euo pipefail
+          mkdir -p unsafe-vpa
+          cp tests/fixtures/vpa-safety/no-requests-only.yaml unsafe-vpa/all.yaml
+          printf 'resources:\n  - all.yaml\n' > unsafe-vpa/kustomization.yaml
+      - id: action
+        uses: ./
+        continue-on-error: true
+      - name: The action must have failed on it
+        run: test "${{ steps.action.outcome }}" = "failure"
 
   # The action end to end on this repo, which contains tests/fixtures/
   # chart-repo: a Helm chart whose templates/ must be skipped (Go templates are
