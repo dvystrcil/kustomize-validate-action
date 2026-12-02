@@ -47,6 +47,7 @@ UNSAFE = {
     "max-not-below-limit.yaml": "limits.memory",
     "no-max-cpu.yaml": "maxAllowed.cpu",
     "restart-container.yaml": "RestartContainer",
+    "off-container-other-unsafe.yaml": "controlledValues: RequestsOnly",
 }
 
 
@@ -74,6 +75,13 @@ class TestFixtures(unittest.TestCase):
 
     def test_the_safe_shape_passes(self):
         r = run_cli(FIXTURES / "safe.yaml")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("VPA-SAFETY-COMPLETE checked=1 unsafe=0", r.stdout)
+
+    def test_a_mode_off_container_is_exempt_from_the_container_shape(self):
+        """VPA does not resize a container whose policy is mode "Off" (here via
+        "*"), so it needs no RequestsOnly, limits, bounds or resizePolicy."""
+        r = run_cli(FIXTURES / "off-container-exempt.yaml")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("VPA-SAFETY-COMPLETE checked=1 unsafe=0", r.stdout)
 
@@ -157,6 +165,20 @@ class TestRules(unittest.TestCase):
                 del vpa["spec"]["resourcePolicy"]["containerPolicies"][0][field]["memory"]
                 out = vsc.problems(docs)
                 self.assertTrue(any(f"{field}.memory" in p for p in out), out)
+
+    def test_an_off_container_still_needs_the_vpa_level_min_replicas(self):
+        text = (FIXTURES / "off-container-exempt.yaml").read_text().replace("    minReplicas: 1\n", "")
+        out = vsc.problems(self.docs(text))
+        self.assertEqual(len(out), 1, out)
+        self.assertIn("updatePolicy.minReplicas", out[0])
+
+    def test_an_own_off_entry_wins_over_a_star_default(self):
+        docs = self.docs((FIXTURES / "off-container-exempt.yaml").read_text())
+        vpa = next(d for d in docs if d["kind"] == "VerticalPodAutoscaler")
+        pols = vpa["spec"]["resourcePolicy"]["containerPolicies"]
+        pols[1] = {"containerName": "sidecar", "mode": "Off"}
+        pols.append({"containerName": "*", "controlledValues": "RequestsAndLimits"})
+        self.assertEqual(vsc.problems(docs), [])
 
     def test_quantities_compare_across_units(self):
         q = vsc.quantity

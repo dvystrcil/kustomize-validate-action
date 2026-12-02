@@ -1,0 +1,62 @@
+# Safe (#33): a second container whose containerPolicy is mode "Off" is not
+# resized by VPA, so it is exempt from the per-container shape (no
+# RequestsOnly, no limits, RestartContainer). Container app still meets it.
+# Synthetic: not any real workload.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  namespace: apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app
+  template:
+    metadata:
+      labels:
+        app: app
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/example/app:1.0.0
+          resizePolicy:
+            - resourceName: memory
+              restartPolicy: NotRequired
+          resources:
+            requests:
+              cpu: 50m
+              memory: 300Mi
+            limits:
+              memory: 1Gi
+        - name: sidecar
+          image: ghcr.io/example/sidecar:1.0.0
+          resizePolicy:
+            - resourceName: memory
+              restartPolicy: RestartContainer
+---
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: app
+  namespace: apps
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: app
+  updatePolicy:
+    updateMode: InPlaceOrRecreate
+    minReplicas: 1
+  resourcePolicy:
+    containerPolicies:
+      - containerName: app
+        controlledValues: RequestsOnly
+        minAllowed:
+          cpu: 25m
+          memory: 256Mi
+        maxAllowed:
+          cpu: 500m
+          memory: 900Mi
+      - containerName: "*"
+        mode: "Off"
