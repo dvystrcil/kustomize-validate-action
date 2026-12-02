@@ -58,9 +58,11 @@ class TestFixtures(unittest.TestCase):
                 self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
                 self.assertIn("::error::", r.stdout)
                 self.assertIn(phrase, r.stdout)
-                # names the VPA and the container
+                # names the VPA, and the container for a per-container element
+                # (minReplicas is the VPA's own field)
                 self.assertIn("VerticalPodAutoscaler apps/app", r.stdout)
-                self.assertIn("container app", r.stdout)
+                if name != "no-min-replicas.yaml":
+                    self.assertIn("container app", r.stdout)
                 self.assertIn("VPA-SAFETY-COMPLETE checked=1 unsafe=1", r.stdout)
 
     def test_each_unsafe_fixture_has_exactly_one_problem(self):
