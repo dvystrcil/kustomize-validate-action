@@ -129,6 +129,40 @@
         "namespace"
        ],
        "type": "object"
+      },
+      "workloadIdentity": {
+       "additionalProperties": false,
+       "properties": {
+        "audience": {
+         "type": "string"
+        },
+        "serviceAccountRef": {
+         "additionalProperties": false,
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "namespace": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "name",
+          "namespace"
+         ],
+         "type": "object"
+        },
+        "serviceAccountTokenAudiences": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        }
+       },
+       "required": [
+        "serviceAccountRef"
+       ],
+       "type": "object"
       }
      },
      "required": [
