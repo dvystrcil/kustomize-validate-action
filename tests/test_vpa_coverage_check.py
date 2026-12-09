@@ -147,6 +147,25 @@ class TestCli(unittest.TestCase):
             args += ["--base", str(d / "base.yaml")]
         return subprocess.run(args, capture_output=True, text=True)
 
+    def test_an_exempt_workload_is_not_judged(self):
+        # homelab#1830 AC5 (owner decision): ollama is exempt from D-012 in
+        # homelab policy/vpa-exemptions.yaml. Its first spec change since this
+        # check existed (ollama#68, a CPU request) went red on it.
+        head = vcc.parse(deploy("ollama", ns="ollama", cpu="2"))
+        base = vcc.parse(deploy("ollama", ns="ollama"))
+        self.assertEqual(vcc.missing(head, base), [])
+        unset = vcc.parse(deploy("ollama", ns="").replace("  namespace: \n", ""))
+        self.assertEqual(vcc.missing(unset, []), [])
+
+    def test_the_exemption_is_exact_kind_and_name(self):
+        for doc in (deploy("ollama-small", ns="ollama"), deploy("ollama", ns="other"),
+                    deploy("ollama", ns="ollama", kind="StatefulSet")):
+            self.assertEqual(len(vcc.missing(vcc.parse(doc), [])), 1, doc)
+
+    def test_every_exemption_has_a_reason(self):
+        for key, why in vcc.EXEMPT.items():
+            self.assertRegex(why, r"homelab#\d+", key)
+
     def test_a_gap_exits_1_and_names_the_workload(self):
         r = self.run_cli(deploy(), "")
         self.assertEqual(r.returncode, 1)

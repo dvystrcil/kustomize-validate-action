@@ -19,9 +19,9 @@ Deliberately NOT judged here:
   - image-only changes: a Renovate pin bump says nothing about sizing, and
     failing it on a workload's old debt would block every bump in that repo.
 
-Exemptions: homelab's policy/vpa-exemptions.yaml only exempts kube-system,
-which no app repo renders, so there is none here. Adding one is a deliberate
-change to this file.
+Exemptions: EXEMPT below, by exact kind, namespace and name. Each mirrors an
+owner-approved entry in homelab's policy/vpa-exemptions.yaml and cites its
+decision. Adding one is a deliberate change to this file.
 
     vpa_coverage_check.py --head head.yaml [--base base.yaml]
     exit 0 clean, 1 gaps (one ::error:: per workload), 2 unreadable input
@@ -36,6 +36,14 @@ import sys
 import yaml
 
 KINDS = ("Deployment", "StatefulSet")
+
+# (kind, namespace, name) -> the decision. An unset namespace in the render
+# matches, as for VPAs (the Argo destination is not in the render).
+EXEMPT = {
+    ("Deployment", "ollama", "ollama"):
+        "homelab#1830 AC5: hand-sized for GPU model residency on unified "
+        "memory; a VPA has no basis to size it",
+}
 MARK = "VPA-COVERAGE-PR-COMPLETE"
 
 
@@ -82,6 +90,12 @@ def _covered(key: tuple[str, str, str], vpas: set[tuple[str, str, str]]) -> bool
     return any(k == kind and n == name and (not v or not ns or v == ns) for k, v, n in vpas)
 
 
+def _exempt(key: tuple[str, str, str]) -> bool:
+    kind, ns, name = key
+    return any(k == kind and n == name and (not ns or ns == e_ns)
+               for k, e_ns, n in EXEMPT)
+
+
 def missing(head: list[dict], base: list[dict]) -> list[tuple[str, str, str, str]]:
     """(kind, namespace, name, added|changed) for each touched workload without a VPA."""
     now, before, vpas = _workloads(head), _workloads(base), _vpa_targets(head)
@@ -95,7 +109,7 @@ def missing(head: list[dict], base: list[dict]) -> list[tuple[str, str, str, str
             why = "changed"
         else:
             why = "added"
-        if not _covered(key, vpas):
+        if not _covered(key, vpas) and not _exempt(key):
             out.append((*key, why))
     return out
 
