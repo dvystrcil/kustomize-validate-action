@@ -2862,6 +2862,23 @@
        "default": "1",
        "type": "string"
       },
+      "pdb": {
+       "additionalProperties": false,
+       "properties": {
+        "enabled": {
+         "type": "boolean"
+        },
+        "maxUnavailable": {
+         "format": "int32",
+         "type": "integer"
+        },
+        "minAvailable": {
+         "format": "int32",
+         "type": "integer"
+        }
+       },
+       "type": "object"
+      },
       "persistentVolumeClaimRetentionPolicy": {
        "additionalProperties": false,
        "properties": {
