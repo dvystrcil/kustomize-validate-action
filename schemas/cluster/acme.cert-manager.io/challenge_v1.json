@@ -305,6 +305,13 @@
          ],
          "type": "object"
         },
+        "nameservers": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array",
+         "x-kubernetes-list-type": "atomic"
+        },
         "rfc2136": {
          "additionalProperties": false,
          "properties": {
