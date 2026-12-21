@@ -87,6 +87,14 @@
       "profile": {
        "type": "string"
       },
+      "renewalInformationSource": {
+       "default": "ARI",
+       "enum": [
+        "ARI",
+        "None"
+       ],
+       "type": "string"
+      },
       "server": {
        "type": "string"
       },
@@ -358,6 +366,13 @@
              "tokenSecretRef"
             ],
             "type": "object"
+           },
+           "nameservers": {
+            "items": {
+             "type": "string"
+            },
+            "type": "array",
+            "x-kubernetes-list-type": "atomic"
            },
            "rfc2136": {
             "additionalProperties": false,
@@ -2749,6 +2764,9 @@
          "type": "string"
         },
         "url": {
+         "type": "string"
+        },
+        "workspaceID": {
          "type": "string"
         }
        },

@@ -221,6 +221,9 @@
     "endpoint": {
      "type": "string"
     },
+    "engineRestoreError": {
+     "type": "string"
+    },
     "instanceManagerName": {
      "type": "string"
     },
