@@ -262,9 +262,10 @@ jobs:
         run: test "${{ steps.action.outcome }}" = "failure"
 
   # #22: the CR shapes the old -skip list existed for must now PASS against
-  # the cluster schemas, unskipped: kustomize's creationTimestamp: null under
-  # SealedSecret spec.template.metadata (x-kubernetes-preserve-unknown-fields)
-  # and InfisicalSecret managedSecretReference.template.metadata.
+  # the cluster schemas, unskipped: free-form fields under
+  # x-kubernetes-preserve-unknown-fields (Application valuesObject; it was
+  # SealedSecret spec.template.metadata until that CRD left the cluster) and
+  # InfisicalSecret managedSecretReference.template.metadata.
   formerly-skipped-shapes-pass:
     runs-on: ubuntu-latest
     steps:
@@ -275,23 +276,27 @@ jobs:
           rm -rf tests/fixtures
           mkdir -p ok-cr
           cat > ok-cr/kustomization.yaml <<'EOF'
-          resources: [sealed.yaml, infisical.yaml]
+          resources: [application.yaml, infisical.yaml]
           EOF
-          cat > ok-cr/sealed.yaml <<'EOF'
-          apiVersion: bitnami.com/v1alpha1
-          kind: SealedSecret
+          cat > ok-cr/application.yaml <<'EOF'
+          apiVersion: argoproj.io/v1alpha1
+          kind: Application
           metadata:
             name: x
             namespace: x
           spec:
-            encryptedData:
-              k: AgB=
-            template:
-              metadata:
-                name: x
-                namespace: x
-                annotations:
-                  reloader.stakater.com/auto: "true"
+            project: x
+            destination:
+              namespace: x
+              server: https://kubernetes.default.svc
+            source:
+              repoURL: https://example.com/charts
+              chart: x
+              targetRevision: 1.0.0
+              helm:
+                valuesObject:
+                  anyKeyTheChartDefines:
+                    nested: true
           EOF
           cat > ok-cr/infisical.yaml <<'EOF'
           apiVersion: secrets.infisical.com/v1alpha1
