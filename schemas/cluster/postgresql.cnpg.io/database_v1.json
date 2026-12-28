@@ -277,6 +277,128 @@
     "owner": {
      "type": "string"
     },
+    "permissions": {
+     "additionalProperties": false,
+     "properties": {
+      "all": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "name": {
+          "type": "string",
+          "x-kubernetes-validations": [
+           {
+            "message": "name is required",
+            "rule": "self != ''"
+           }
+          ]
+         },
+         "type": {
+          "default": "grant",
+          "enum": [
+           "grant",
+           "revoke"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "connect": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "name": {
+          "type": "string",
+          "x-kubernetes-validations": [
+           {
+            "message": "name is required",
+            "rule": "self != ''"
+           }
+          ]
+         },
+         "type": {
+          "default": "grant",
+          "enum": [
+           "grant",
+           "revoke"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "create": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "name": {
+          "type": "string",
+          "x-kubernetes-validations": [
+           {
+            "message": "name is required",
+            "rule": "self != ''"
+           }
+          ]
+         },
+         "type": {
+          "default": "grant",
+          "enum": [
+           "grant",
+           "revoke"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      },
+      "temporary": {
+       "items": {
+        "additionalProperties": false,
+        "properties": {
+         "name": {
+          "type": "string",
+          "x-kubernetes-validations": [
+           {
+            "message": "name is required",
+            "rule": "self != ''"
+           }
+          ]
+         },
+         "type": {
+          "default": "grant",
+          "enum": [
+           "grant",
+           "revoke"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       },
+       "type": "array"
+      }
+     },
+     "type": "object"
+    },
     "schemas": {
      "items": {
       "additionalProperties": false,
@@ -294,6 +416,70 @@
        },
        "owner": {
         "type": "string"
+       },
+       "permissions": {
+        "additionalProperties": false,
+        "properties": {
+         "create": {
+          "items": {
+           "additionalProperties": false,
+           "properties": {
+            "name": {
+             "type": "string",
+             "x-kubernetes-validations": [
+              {
+               "message": "name is required",
+               "rule": "self != ''"
+              }
+             ]
+            },
+            "type": {
+             "default": "grant",
+             "enum": [
+              "grant",
+              "revoke"
+             ],
+             "type": "string"
+            }
+           },
+           "required": [
+            "name"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         },
+         "usage": {
+          "items": {
+           "additionalProperties": false,
+           "properties": {
+            "name": {
+             "type": "string",
+             "x-kubernetes-validations": [
+              {
+               "message": "name is required",
+               "rule": "self != ''"
+              }
+             ]
+            },
+            "type": {
+             "default": "grant",
+             "enum": [
+              "grant",
+              "revoke"
+             ],
+             "type": "string"
+            }
+           },
+           "required": [
+            "name"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         }
+        },
+        "type": "object"
        }
       },
       "required": [
@@ -482,6 +668,36 @@
     "observedGeneration": {
      "format": "int64",
      "type": "integer"
+    },
+    "permissions": {
+     "items": {
+      "additionalProperties": false,
+      "properties": {
+       "applied": {
+        "type": "boolean"
+       },
+       "message": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "privilege": {
+        "type": "string"
+       },
+       "type": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "applied",
+       "name",
+       "privilege",
+       "type"
+      ],
+      "type": "object"
+     },
+     "type": "array"
     },
     "schemas": {
      "items": {
