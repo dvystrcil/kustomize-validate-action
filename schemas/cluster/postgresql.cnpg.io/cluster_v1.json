@@ -1147,6 +1147,9 @@
       "initdb": {
        "additionalProperties": false,
        "properties": {
+        "allowPublicConnectToPostgres": {
+         "type": "boolean"
+        },
         "builtinLocale": {
          "type": "string"
         },
@@ -1454,6 +1457,12 @@
       "pg_basebackup": {
        "additionalProperties": false,
        "properties": {
+        "additionalArgs": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
         "database": {
          "type": "string"
         },
@@ -1475,6 +1484,31 @@
         "source": {
          "minLength": 1,
          "type": "string"
+        },
+        "tablespaceMapping": {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "name": {
+            "minLength": 1,
+            "type": "string"
+           },
+           "sourceLocation": {
+            "minLength": 1,
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "sourceLocation"
+          ],
+          "type": "object"
+         },
+         "type": "array",
+         "x-kubernetes-list-map-keys": [
+          "name"
+         ],
+         "x-kubernetes-list-type": "map"
         }
        },
        "required": [
@@ -2559,6 +2593,11 @@
      },
      "type": "array"
     },
+    "immediateShutdownTimeout": {
+     "default": 30,
+     "format": "int32",
+     "type": "integer"
+    },
     "inheritedMetadata": {
      "additionalProperties": false,
      "properties": {
@@ -3561,6 +3600,12 @@
          ],
          "type": "string"
         },
+        "nodeFailureDomainKeys": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
+        },
         "number": {
          "type": "integer",
          "x-kubernetes-validations": [
@@ -3569,6 +3614,12 @@
            "rule": "self > 0"
           }
          ]
+        },
+        "podFailureDomainKeys": {
+         "items": {
+          "type": "string"
+         },
+         "type": "array"
         },
         "standbyNamesPost": {
          "items": {
@@ -3592,11 +3643,21 @@
         {
          "message": "dataDurability set to 'preferred' requires empty 'standbyNamesPre' and empty 'standbyNamesPost'",
          "rule": "self.dataDurability!='preferred' || ((!has(self.standbyNamesPre) || self.standbyNamesPre.size()==0) && (!has(self.standbyNamesPost) || self.standbyNamesPost.size()==0))"
+        },
+        {
+         "message": "podFailureDomainKeys and nodeFailureDomainKeys are mutually exclusive",
+         "rule": "!(has(self.podFailureDomainKeys) && self.podFailureDomainKeys.size() > 0 && has(self.nodeFailureDomainKeys) && self.nodeFailureDomainKeys.size() > 0)"
         }
        ]
       }
      },
-     "type": "object"
+     "type": "object",
+     "x-kubernetes-validations": [
+      {
+       "message": "syncReplicaElectionConstraint and synchronous failure domain keys are mutually exclusive",
+       "rule": "!(has(self.syncReplicaElectionConstraint) && self.syncReplicaElectionConstraint.enabled && has(self.synchronous) && ((has(self.synchronous.podFailureDomainKeys) && self.synchronous.podFailureDomainKeys.size() > 0) || (has(self.synchronous.nodeFailureDomainKeys) && self.synchronous.nodeFailureDomainKeys.size() > 0)))"
+      }
+     ]
     },
     "primaryLease": {
      "additionalProperties": false,
@@ -4247,6 +4308,13 @@
      },
      "type": "object"
     },
+    "resourcesUpdateStrategy": {
+     "enum": [
+      "recreate",
+      "inPlace"
+     ],
+     "type": "string"
+    },
     "schedulerName": {
      "type": "string"
     },
@@ -4422,7 +4490,6 @@
      "type": "object"
     },
     "smartShutdownTimeout": {
-     "default": 180,
      "format": "int32",
      "type": "integer"
     },
@@ -5181,6 +5248,44 @@
     },
     "demotionToken": {
      "type": "string"
+    },
+    "divergedInstances": {
+     "additionalProperties": {
+      "additionalProperties": false,
+      "properties": {
+       "detectedAt": {
+        "type": "string"
+       },
+       "forkLSN": {
+        "type": "string"
+       },
+       "parked": {
+        "type": "boolean"
+       },
+       "primaryTimeLineID": {
+        "minimum": 1,
+        "type": "integer"
+       },
+       "pvcUID": {
+        "type": "string"
+       },
+       "replayLSN": {
+        "type": "string"
+       },
+       "timeLineID": {
+        "minimum": 1,
+        "type": "integer"
+       }
+      },
+      "required": [
+       "detectedAt",
+       "primaryTimeLineID",
+       "replayLSN",
+       "timeLineID"
+      ],
+      "type": "object"
+     },
+     "type": "object"
     },
     "firstRecoverabilityPoint": {
      "type": "string"
