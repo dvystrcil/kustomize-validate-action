@@ -16,6 +16,7 @@ on:
       - 'vpa_coverage_check.py'
       - 'vpa_safety_check.py'
       - 'crd_schemas.py'
+      - 'longhorn_prune_check.py'
       - 'schemas/**'
       - '.github/workflows/self-test.yaml'
       - 'tests/**'
@@ -178,6 +179,31 @@ jobs:
           mkdir -p unsafe-vpa
           cp tests/fixtures/vpa-safety/no-requests-only.yaml unsafe-vpa/all.yaml
           printf 'resources:\n  - all.yaml\n' > unsafe-vpa/kustomization.yaml
+      - id: action
+        uses: ./
+        continue-on-error: true
+      - name: The action must have failed on it
+        run: test "${{ steps.action.outcome }}" = "failure"
+
+  # homelab#3328: a deployable root rendering a Longhorn PVC without
+  # Prune=false must fail the action, and the same PVC with it must pass, so the
+  # failure can only come from this check. (tests/test_longhorn_prune_check.py,
+  # run by vpa-coverage-unit below, covers the rule itself.)
+  action-fails-unprotected-longhorn-pvc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Plant a kustomization with a protected Longhorn PVC
+        run: |
+          set -euo pipefail
+          mkdir -p longhorn-pvc
+          cp tests/fixtures/longhorn-prune/protected.yaml longhorn-pvc/pvc.yaml
+          printf 'resources:\n  - pvc.yaml\n' > longhorn-pvc/kustomization.yaml
+      - uses: ./
+      - name: Take the annotation away
+        run: |
+          rm -rf /tmp/kv-base && git worktree prune
+          cp tests/fixtures/longhorn-prune/unprotected.yaml longhorn-pvc/pvc.yaml
       - id: action
         uses: ./
         continue-on-error: true

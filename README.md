@@ -136,6 +136,25 @@ entry, else `"*"`) has `mode: "Off"` is not resized by VPA and is exempt from
 fields 2-5; field 1 still applies to the VPA. Test harnesses under `tests/`
 and raw (non-kustomize) manifests aren't checked.
 
+## Longhorn PVC prune protection
+
+`longhorn_prune_check.py`
+([homelab#3328](https://github.com/dvystrcil/homelab/issues/3328)). The
+`longhorn` StorageClass has `reclaimPolicy: Delete`. When a PVC leaves git (a
+revert, a rename, a bad edit), an Argo CD app with `prune: true` deletes the
+claim, and Longhorn deletes the volume with its data. Every rendered
+`PersistentVolumeClaim` with `storageClassName: longhorn` therefore needs one of
+these annotations, on every event:
+
+| annotation on the PVC | meaning |
+|---|---|
+| `argocd.argoproj.io/sync-options: Prune=false` | protected; a list such as `Prune=false,ServerSideApply=true` counts too |
+| `kustomize-validate/longhorn-prune-exempt: "<reason>"` | the data may be lost; the reason is required and is printed in the log |
+
+Not checked: other StorageClasses, a StatefulSet's `volumeClaimTemplates` (their
+claims are not in the render), PVCs from Helm charts, raw (non-kustomize)
+manifests, and test harnesses under `tests/`.
+
 ## What it deliberately does NOT do
 
 **No `kubectl apply --dry-run=server`.** Server-side dry-run authorizes

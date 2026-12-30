@@ -8,7 +8,8 @@ description: >
   homelab's own D-013 coverage rule (Reloader annotation on every
   secret-consuming workload) — homelab#529 — and, on pull requests, D-012:
   every Deployment/StatefulSet the PR adds or changes (image-only changes
-  excepted) must have a VPA. No cluster access needed;
+  excepted) must have a VPA. A Longhorn PVC must carry Argo CD's
+  Prune=false (homelab#3328). No cluster access needed;
   server-side dry-run is deliberately NOT here (it authorizes with write
   verbs — see the README).
 
@@ -228,6 +229,12 @@ runs:
           "${KV_PYTHON:-python3}" "$KV_ACTION_PATH/vpa_safety_check.py" \
             --manifest /tmp/rendered.yaml \
             || { echo "::error::vpa-safety $dir"; FAILED=1; }
+          # homelab#3328: a Longhorn PVC that leaves git is pruned, and its
+          # volume deleted with the data, unless it carries Prune=false. Every
+          # event, like the VPA shape: a property of the render.
+          "${KV_PYTHON:-python3}" "$KV_ACTION_PATH/longhorn_prune_check.py" \
+            --manifest /tmp/rendered.yaml \
+            || { echo "::error::longhorn-prune $dir"; FAILED=1; }
           # D-012: a workload this PR adds or changes must have a VPA.
           if [ -n "$VPA_BASE" ]; then
             BASEARG=()
